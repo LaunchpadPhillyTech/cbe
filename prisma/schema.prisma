@@ -1,0 +1,239 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User management
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  role          Role      @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Auth.js required fields
+  accounts      Account[]
+  sessions      Session[]
+  
+  // Course relationships
+  coursesOwned  Course[] @relation("CourseInstructor")
+  enrollments   CourseEnrollment[]
+  
+  // Assignment relationships
+  assignments   Assignment[] @relation("AssignmentCreator")
+  submissions   Submission[]
+  
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// Competency Framework (based on ts1.md structure)
+model Domain {
+  id          String @id @default(cuid())
+  code        String @unique // e.g., "TS.1"
+  title       String // e.g., "Core Programming"
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  competencies Competency[]
+  
+  @@map("domains")
+}
+
+model Competency {
+  id          String @id @default(cuid())
+  code        String @unique // e.g., "TS.1.1"
+  title       String
+  description String
+  domainId    String @map("domain_id")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  domain      Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  skills      Skill[]
+  assignments Assignment[]
+  
+  @@map("competencies")
+}
+
+model Skill {
+  id           String @id @default(cuid())
+  code         String @unique // e.g., "TS.1.1.1"
+  title        String
+  indicator    String // What students should be able to do
+  assessment   String // How to assess this skill
+  level        Int    // 1, 2, or 3
+  competencyId String @map("competency_id")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  competency   Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  assignments  Assignment[]
+  
+  @@map("skills")
+}
+
+// Course Management
+model Course {
+  id           String @id @default(cuid())
+  title        String
+  description  String?
+  code         String @unique // Course code like "CS101"
+  instructorId String @map("instructor_id")
+  isActive     Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  instructor   User @relation("CourseInstructor", fields: [instructorId], references: [id])
+  enrollments  CourseEnrollment[]
+  assignments  Assignment[]
+  
+  @@map("courses")
+}
+
+model CourseEnrollment {
+  id        String @id @default(cuid())
+  courseId  String @map("course_id")
+  studentId String @map("student_id")
+  enrolledAt DateTime @default(now())
+  
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  @@unique([courseId, studentId])
+  @@map("course_enrollments")
+}
+
+// Assignment System
+model Assignment {
+  id           String @id @default(cuid())
+  title        String
+  description  String
+  instructions String @db.Text
+  courseId     String @map("course_id")
+  createdById  String @map("created_by_id")
+  
+  // Competency mapping
+  competencyId String? @map("competency_id")
+  skillId      String? @map("skill_id")
+  
+  // Scheduling
+  dueDate      DateTime?
+  isPublished  Boolean @default(false)
+  allowLateSubmissions Boolean @default(true)
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  course       Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy    User @relation("AssignmentCreator", fields: [createdById], references: [id])
+  competency   Competency? @relation(fields: [competencyId], references: [id])
+  skill        Skill? @relation(fields: [skillId], references: [id])
+  submissions  Submission[]
+  
+  @@map("assignments")
+}
+
+model Submission {
+  id           String @id @default(cuid())
+  assignmentId String @map("assignment_id")
+  studentId    String @map("student_id")
+  content      String @db.Text
+  fileUrls     String[] // Array of file URLs
+  status       SubmissionStatus @default(DRAFT)
+  submittedAt  DateTime?
+  
+  // Grading
+  score        Float?
+  maxScore     Float?
+  feedback     String? @db.Text
+  gradedAt     DateTime?
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  @@unique([assignmentId, studentId])
+  @@map("submissions")
+}
+
+// Notification System
+model Notification {
+  id        String @id @default(cuid())
+  userId    String @map("user_id")
+  type      NotificationType
+  title     String
+  message   String @db.Text
+  isRead    Boolean @default(false)
+  sentAt    DateTime @default(now())
+  
+  // Optional references
+  assignmentId String? @map("assignment_id")
+  submissionId String? @map("submission_id")
+  
+  @@map("notifications")
+}
+
+// Enums
+enum Role {
+  ADMIN
+  INSTRUCTOR
+  STUDENT
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  GRADED
+  RETURNED
+}
+
+enum NotificationType {
+  ASSIGNMENT_DUE
+  ASSIGNMENT_OVERDUE
+  SUBMISSION_RECEIVED
+  FEEDBACK_AVAILABLE
+  COURSE_ANNOUNCEMENT
+}
