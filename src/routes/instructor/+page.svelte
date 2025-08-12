@@ -2,6 +2,42 @@
   import type { PageData } from './$types';
   
   let { data }: { data: PageData } = $props();
+  
+  // Type assertion for domains property
+  type DataWithDomains = PageData & {
+    domains?: Array<{
+      id: string;
+      code: string;
+      title: string;
+      description: string;
+      competencies: Array<{
+        id: string;
+        code: string;
+        title: string;
+        description: string;
+        skills: Array<{
+          level: number;
+        }>;
+        length: number;
+      }>;
+    }>;
+  };
+  
+  const typedData = data as DataWithDomains;
+  
+  // State for expandable competency preview
+  let showCompetencyPreview = $state(false);
+  let expandedDomains = $state(new Set<string>());
+  
+  function toggleDomain(domainId: string) {
+    if (expandedDomains.has(domainId)) {
+      expandedDomains.delete(domainId);
+    } else {
+      expandedDomains.add(domainId);
+    }
+    // Force reactivity by creating a new Set
+    expandedDomains = new Set(expandedDomains);
+  }
 </script>
 
 <div class="px-4 py-6 sm:px-0">
@@ -45,7 +81,10 @@
             <div class="ml-5 w-0 flex-1">
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate">Competencies</dt>
-                <dd class="text-lg font-medium text-gray-900">Framework management</dd>
+                <dd class="text-lg font-medium text-gray-900">
+                  {typedData.domains?.length ?? 0} domains, 
+                  {typedData.domains?.reduce((acc: number, domain) => acc + domain.competencies.length, 0) ?? 0} competencies
+                </dd>
               </dl>
             </div>
           </div>
@@ -154,6 +193,80 @@
         </div>
       </div>
     </div>
+    
+    <!-- Expandable Competency Preview -->
+    {#if typedData.domains && typedData.domains.length > 0}
+    <div class="mt-8 bg-white shadow overflow-hidden sm:rounded-md">
+      <div class="px-4 py-5 sm:p-6">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-medium text-gray-900">Competency Framework Preview</h3>
+          <button
+            onclick={() => showCompetencyPreview = !showCompetencyPreview}
+            class="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+          >
+            {showCompetencyPreview ? 'Hide' : 'Show'} Details
+            <svg class="ml-2 -mr-0.5 h-4 w-4 transition-transform {showCompetencyPreview ? 'rotate-180' : ''}" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+        
+        {#if showCompetencyPreview}
+          <div class="mt-4 space-y-4">
+            {#each typedData.domains as domain}
+              <div class="border border-gray-200 rounded-lg">
+                <div class="px-4 py-3 bg-gray-50 flex items-center justify-between">
+                  <div class="flex items-center space-x-3">
+                    <span class="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-sm font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
+                      {domain.code}
+                    </span>
+                    <h4 class="text-base font-medium text-gray-900">{domain.title}</h4>
+                  </div>
+                  <button
+                    onclick={() => toggleDomain(domain.id)}
+                    class="text-gray-400 hover:text-gray-600"
+                    aria-label="Toggle {domain.title} competencies"
+                  >
+                    <svg class="h-5 w-5 transition-transform {expandedDomains.has(domain.id) ? 'rotate-180' : ''}" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                    </svg>
+                  </button>
+                </div>
+                
+                {#if expandedDomains.has(domain.id)}
+                  <div class="px-4 py-3 space-y-3">
+                    <p class="text-sm text-gray-600">{domain.description}</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {#each domain.competencies as competency}
+                        <div class="bg-gray-50 rounded-lg p-3">
+                          <div class="flex items-start justify-between">
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center space-x-2 mb-1">
+                                <span class="inline-flex items-center rounded-md bg-purple-50 px-2 py-1 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10">
+                                  {competency.code}
+                                </span>
+                              </div>
+                              <h5 class="text-sm font-medium text-gray-900 mb-1">{competency.title}</h5>
+                              <p class="text-xs text-gray-600">{competency.description}</p>
+                              <div class="mt-2 flex items-center space-x-3 text-xs text-gray-500">
+                                <span>{competency.skills.length} skills</span>
+                                <span>•</span>
+                                <span>Levels: {Math.min(...competency.skills.map(s => s.level))}-{Math.max(...competency.skills.map(s => s.level))}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      {/each}
+                    </div>
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </div>
+    {/if}
     
     <div class="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-4">
       <div class="flex">

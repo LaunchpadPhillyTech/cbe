@@ -16,7 +16,9 @@
       "Bash(pnpm run check:*)",
       "Bash(npx svelte-check:*)",
       "Bash(pnpm db:studio:*)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(pnpm check:*)",
+      "Bash(pnpm run:*)"
     ],
     "deny": []
   }

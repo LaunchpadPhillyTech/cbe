@@ -44,18 +44,37 @@
 					
 					<div class="flex items-center space-x-4">
 						{#if user}
-							<span class="text-sm text-gray-700">
-								{user.name || user.email}
-							</span>
-							<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-								{user.role}
-							</span>
-							<button
-								onclick={() => signOut()}
-								class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-md text-sm font-medium"
-							>
-								Sign Out
-							</button>
+							<div class="flex items-center space-x-3">
+								{#if user.image}
+									<img class="h-8 w-8 rounded-full" src={user.image} alt={user.name || user.email} />
+								{:else}
+									<div class="h-8 w-8 rounded-full bg-gray-300 flex items-center justify-center">
+										<svg class="h-5 w-5 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+											<path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+										</svg>
+									</div>
+								{/if}
+								<div class="flex flex-col">
+									<span class="text-sm font-medium text-gray-900">
+										{user.name || user.email}
+									</span>
+									<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+										{user.role}
+									</span>
+								</div>
+							</div>
+							<div class="border-l border-gray-200 pl-4">
+								<button
+									onclick={() => signOut({ callbackUrl: '/' })}
+									class="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+									title="Sign out of your account"
+								>
+									<svg class="-ml-0.5 mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+									</svg>
+									Sign Out
+								</button>
+							</div>
 						{/if}
 					</div>
 				</div>
