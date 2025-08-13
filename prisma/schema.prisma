@@ -32,6 +32,23 @@ model User {
   assignments   Assignment[] @relation("AssignmentCreator")
   submissions   Submission[]
   
+  // Quiz relationships
+  quizAttempts  QuizAttempt[]
+  
+  // Assignment targeting
+  assignmentTargets AssignmentTarget[] @relation("AssignmentTargets")
+  
+  // Student Communication relationships
+  communicationsReceived StudentCommunication[] @relation("StudentCommunications")
+  communicationsSent     StudentCommunication[] @relation("InstructorCommunications")
+  
+  // Attendance relationships
+  attendanceRecords      Attendance[] @relation("StudentAttendance")
+  attendanceMarked       Attendance[] @relation("AttendanceMarker")
+  
+  // Course content relationships
+  createdContent         CourseContent[] @relation("ContentCreator")
+  
   @@map("users")
 }
 
@@ -126,6 +143,9 @@ model Course {
   instructor   User @relation("CourseInstructor", fields: [instructorId], references: [id])
   enrollments  CourseEnrollment[]
   assignments  Assignment[]
+  attendance   Attendance[]
+  content      CourseContent[]
+  modules      CourseModule[]
   
   @@map("courses")
 }
@@ -161,6 +181,9 @@ model Assignment {
   isPublished  Boolean @default(false)
   allowLateSubmissions Boolean @default(true)
   
+  // Assignment targeting
+  targetingMode AssignmentTargetingMode @default(ALL_ENROLLED) @map("targeting_mode")
+  
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   
@@ -170,8 +193,23 @@ model Assignment {
   competency   Competency? @relation(fields: [competencyId], references: [id])
   skill        Skill? @relation(fields: [skillId], references: [id])
   submissions  Submission[]
+  quizzes      Quiz[]
+  targets      AssignmentTarget[]
   
   @@map("assignments")
+}
+
+model AssignmentTarget {
+  id           String @id @default(cuid())
+  assignmentId String @map("assignment_id")
+  studentId    String @map("student_id")
+  createdAt    DateTime @default(now())
+  
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User @relation("AssignmentTargets", fields: [studentId], references: [id], onDelete: Cascade)
+  
+  @@unique([assignmentId, studentId])
+  @@map("assignment_targets")
 }
 
 model Submission {
@@ -236,4 +274,273 @@ enum NotificationType {
   SUBMISSION_RECEIVED
   FEEDBACK_AVAILABLE
   COURSE_ANNOUNCEMENT
+  QUIZ_AVAILABLE
+  QUIZ_COMPLETED
+}
+
+// Quiz System Models
+model Quiz {
+  id                String @id @default(cuid())
+  title             String
+  description       String
+  assignmentId      String? @map("assignment_id")
+  markdownContent   String @db.Text @map("markdown_content")
+  jsonContent       Json @map("json_content") // Structured quiz data from AI parsing
+  timeLimit         Int? @map("time_limit") // minutes
+  maxAttempts       Int @default(3) @map("max_attempts")
+  passingScore      Float @default(70.0) @map("passing_score")
+  isActive          Boolean @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  assignment        Assignment? @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  questions         QuizQuestion[]
+  attempts          QuizAttempt[]
+  
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id                String @id @default(cuid())
+  quizId            String @map("quiz_id")
+  competencyCode    String @map("competency_code") // e.g., "TS.1.1.1"
+  questionType      QuestionType @map("question_type")
+  prompt            String @db.Text
+  options           String[] // JSON array for multiple choice options
+  correctAnswer     String? @map("correct_answer")
+  evaluationCriteria String? @db.Text @map("evaluation_criteria")
+  points            Float @default(1.0)
+  order             Int
+  createdAt         DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  quiz              Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  responses         QuizResponse[]
+  
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id                String @id @default(cuid())
+  quizId            String @map("quiz_id")
+  studentId         String @map("student_id")
+  startedAt         DateTime @map("started_at")
+  completedAt       DateTime? @map("completed_at")
+  score             Float?
+  maxScore          Float? @map("max_score")
+  percentage        Float?
+  timeSpent         Int? @map("time_spent") // seconds
+  isPassed          Boolean @default(false) @map("is_passed")
+  
+  // AI-generated feedback and recommendations
+  aiFeedback        String? @db.Text @map("ai_feedback")
+  competencyBreakdown Json? @map("competency_breakdown") // Score by competency
+  recommendedResources String[] @map("recommended_resources") // URLs to learning resources
+  studyPlan         String? @db.Text @map("study_plan") // AI-generated study recommendations
+  
+  createdAt         DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  quiz              Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student           User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  responses         QuizResponse[]
+  
+  @@unique([quizId, studentId, startedAt]) // Allow multiple attempts per student
+  @@map("quiz_attempts")
+}
+
+model QuizResponse {
+  id                String @id @default(cuid())
+  attemptId         String @map("attempt_id")
+  questionId        String @map("question_id")
+  answer            String @db.Text
+  isCorrect         Boolean? @map("is_correct")
+  pointsEarned      Float @default(0.0) @map("points_earned")
+  timeSpent         Int? @map("time_spent") // seconds
+  createdAt         DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  attempt           QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question          QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  @@unique([attemptId, questionId])
+  @@map("quiz_responses")
+}
+
+model LearningResource {
+  id                String @id @default(cuid())
+  title             String
+  description       String
+  url               String
+  resourceType      ResourceType @map("resource_type")
+  competencyCodes   String[] @map("competency_codes") // Which competencies this helps with
+  difficulty        DifficultyLevel
+  estimatedMinutes  Int? @map("estimated_minutes")
+  provider          String? // e.g., "Khan Academy", "MDN", "W3Schools"
+  rating            Float @default(0.0)
+  usageCount        Int @default(0) @map("usage_count")
+  isActive          Boolean @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  
+  @@map("learning_resources")
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  SHORT_ANSWER
+  ESSAY
+  TRUE_FALSE
+  FILL_BLANK
+}
+
+enum ResourceType {
+  ARTICLE
+  VIDEO
+  TUTORIAL
+  PRACTICE
+  DOCUMENTATION
+  COURSE
+  BOOK
+}
+
+enum DifficultyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum AssignmentTargetingMode {
+  ALL_ENROLLED  // Default - all enrolled students in course
+  SPECIFIC      // Target specific individual students
+}
+
+// Student Communication System
+model StudentCommunication {
+  id                String @id @default(cuid())
+  studentId         String @map("student_id")
+  instructorId      String @map("instructor_id")
+  type              CommunicationType
+  subject           String
+  content           String @db.Text
+  sentAt            DateTime @default(now()) @map("sent_at")
+  
+  // Related assignments (for missing work follow-ups)
+  relatedAssignments String[] @map("related_assignments") // Array of assignment IDs
+  
+  // Email tracking
+  emailDelivered    Boolean @default(false) @map("email_delivered")
+  emailOpened       Boolean @default(false) @map("email_opened")
+  studentResponded  Boolean @default(false) @map("student_responded")
+  responseAt        DateTime? @map("response_at")
+  
+  // Relationships
+  student           User @relation("StudentCommunications", fields: [studentId], references: [id], onDelete: Cascade)
+  instructor        User @relation("InstructorCommunications", fields: [instructorId], references: [id], onDelete: Cascade)
+  
+  @@map("student_communications")
+}
+
+enum CommunicationType {
+  MISSING_ASSIGNMENT_FOLLOWUP
+  LATE_SUBMISSION_REMINDER
+  GENERAL_FOLLOWUP
+  OFFICE_HOURS_INVITATION
+  COURSE_ANNOUNCEMENT
+}
+
+// Attendance System
+model Attendance {
+  id        String @id @default(cuid())
+  courseId  String @map("course_id")
+  studentId String @map("student_id")
+  date      DateTime @db.Date // Date of class
+  status    AttendanceStatus
+  notes     String? @db.Text // Optional notes for tardiness/absence reasons
+  markedAt  DateTime @default(now()) @map("marked_at")
+  markedById String @map("marked_by_id") // Instructor who marked attendance
+  
+  // Relationships
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student   User @relation("StudentAttendance", fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy  User @relation("AttendanceMarker", fields: [markedById], references: [id])
+  
+  @@unique([courseId, studentId, date])
+  @@map("attendance")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+// Course Content Management System
+model CourseContent {
+  id           String @id @default(cuid())
+  courseId     String @map("course_id")
+  title        String
+  description  String?
+  type         ContentType
+  order        Int // For ordering content within course
+  
+  // Content storage
+  markdownContent String @db.Text @map("markdown_content")
+  jsonContent     Json @map("json_content") // Parsed structured content
+  
+  // Metadata
+  isPublished  Boolean @default(false) @map("is_published")
+  createdById  String @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  course       Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy    User @relation("ContentCreator", fields: [createdById], references: [id])
+  moduleItems  ModuleContent[] @relation("ModuleContentItems")
+  
+  @@map("course_content")
+}
+
+model CourseModule {
+  id          String @id @default(cuid())
+  courseId    String @map("course_id")
+  title       String
+  description String?
+  order       Int // For ordering modules within course
+  isPublished Boolean @default(false) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  contents    ModuleContent[]
+  
+  @@map("course_modules")
+}
+
+model ModuleContent {
+  id           String @id @default(cuid())
+  moduleId     String @map("module_id")
+  contentId    String @map("content_id")
+  order        Int // For ordering content within module
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  module       CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  content      CourseContent @relation("ModuleContentItems", fields: [contentId], references: [id], onDelete: Cascade)
+  
+  @@unique([moduleId, contentId])
+  @@map("module_content")
+}
+
+enum ContentType {
+  LESSON
+  SLIDES
+  READING
+  VIDEO
+  ASSIGNMENT_INSTRUCTIONS
+  SUPPLEMENTARY
 }
