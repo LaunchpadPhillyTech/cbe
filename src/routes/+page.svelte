@@ -97,7 +97,7 @@
                 </div>
               </div>
               <div class="mt-4">
-                <a href="/competencies" class="text-purple-600 hover:text-purple-500">
+                <a href="/instructor/competencies" class="text-purple-600 hover:text-purple-500">
                   Browse →
                 </a>
               </div>

@@ -28,11 +28,30 @@
   }
   
   function getStatusColor(status: string): string {
-    return status === 'at-risk' ? 'text-red-600' : 'text-green-600';
+    switch (status) {
+      case 'at-risk': return 'text-red-600';
+      case 'needs-attention': return 'text-yellow-600';
+      case 'good': return 'text-green-600';
+      default: return 'text-gray-600';
+    }
   }
   
   function getStatusBg(status: string): string {
-    return status === 'at-risk' ? 'bg-red-100' : 'bg-green-100';
+    switch (status) {
+      case 'at-risk': return 'bg-red-100';
+      case 'needs-attention': return 'bg-yellow-100';
+      case 'good': return 'bg-green-100';
+      default: return 'bg-gray-100';
+    }
+  }
+  
+  function getStatusLabel(status: string): string {
+    switch (status) {
+      case 'at-risk': return 'At Risk';
+      case 'needs-attention': return 'Needs Attention';
+      case 'good': return 'Good';
+      default: return 'Unknown';
+    }
   }
   
   function getTrendIcon(trend: string): string {
@@ -388,28 +407,51 @@
         </div>
         <div class="p-6">
           {#each data.studentAnalytics.slice(0, 8) as student, index}
-            <div class="flex items-center justify-between py-3 {index < 7 ? 'border-b border-gray-100' : ''}">
-              <div class="flex items-center space-x-3">
-                <div class="flex-shrink-0">
-                  <div class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
-                    <span class="text-xs font-medium text-gray-600">
-                      {student.studentName?.substring(0, 2) || 'UN'}
-                    </span>
+            <div class="py-4 {index < 7 ? 'border-b border-gray-100' : ''}">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-3">
+                  <div class="flex-shrink-0">
+                    <div class="w-10 h-10 {getStatusBg(student.status)} rounded-full flex items-center justify-center">
+                      <span class="text-xs font-medium {getStatusColor(student.status)}">
+                        {student.studentName?.substring(0, 2) || 'UN'}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center space-x-2">
+                      <p class="text-sm font-medium text-gray-900 truncate">
+                        {student.studentName || 'Unknown Student'}
+                      </p>
+                      <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {getStatusBg(student.status)} {getStatusColor(student.status)}">
+                        {getStatusLabel(student.status)}
+                      </span>
+                    </div>
+                    <div class="flex items-center space-x-4 text-xs text-gray-500">
+                      <span>{student.totalSubmissions} submissions</span>
+                      <span>•</span>
+                      <span>{student.onTimeRate}% on-time</span>
+                      {#if student.attendanceMetrics}
+                        <span>•</span>
+                        <span class="{student.attendanceMetrics.attendanceRate >= 85 ? 'text-green-600' : student.attendanceMetrics.attendanceRate >= 75 ? 'text-yellow-600' : 'text-red-600'}">
+                          {student.attendanceMetrics.attendanceRate}% attendance
+                        </span>
+                      {/if}
+                    </div>
                   </div>
                 </div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium text-gray-900 truncate">
-                    {student.studentName || 'Unknown Student'}
-                  </p>
-                  <p class="text-xs text-gray-500">{student.totalSubmissions} submissions</p>
-                </div>
-              </div>
-              <div class="text-right">
-                <span class="text-sm font-medium {getStatusColor(student.status)}">
-                  {student.avgScore}%
-                </span>
-                <div class="text-xs {student.status === 'at-risk' ? 'text-red-500' : 'text-gray-500'}">
-                  {student.onTimeRate}% on-time
+                <div class="text-right">
+                  <div class="text-sm font-medium {getStatusColor(student.status)}">
+                    {student.avgScore}% avg
+                  </div>
+                  {#if student.attendanceMetrics?.lastSeenDate}
+                    <div class="text-xs {student.attendanceMetrics.daysSinceLastSeen > 7 ? 'text-red-500' : student.attendanceMetrics.daysSinceLastSeen > 3 ? 'text-yellow-500' : 'text-gray-500'}">
+                      Last seen: {student.attendanceMetrics.daysSinceLastSeen}d ago
+                    </div>
+                  {:else}
+                    <div class="text-xs text-red-500">
+                      No attendance data
+                    </div>
+                  {/if}
                 </div>
               </div>
             </div>

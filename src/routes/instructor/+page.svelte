@@ -168,25 +168,25 @@
         </div>
       </div>
       
-      <!-- AI Tools -->
+      <!-- Attendance -->
       <div class="bg-white overflow-hidden shadow rounded-lg">
         <div class="p-5">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <svg class="h-6 w-6 text-pink-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              <svg class="h-6 w-6 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
             <div class="ml-5 w-0 flex-1">
               <dl>
-                <dt class="text-sm font-medium text-gray-500 truncate">AI Tools</dt>
-                <dd class="text-lg font-medium text-gray-900">Generate competencies</dd>
+                <dt class="text-sm font-medium text-gray-500 truncate">Attendance</dt>
+                <dd class="text-lg font-medium text-gray-900">Track student attendance</dd>
               </dl>
             </div>
           </div>
           <div class="mt-4">
-            <a href="/instructor/ai-tools" class="text-pink-600 hover:text-pink-500">
-              Access AI tools →
+            <a href="/instructor/attendance" class="text-teal-600 hover:text-teal-500">
+              Manage attendance →
             </a>
           </div>
         </div>

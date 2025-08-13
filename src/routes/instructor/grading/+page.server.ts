@@ -227,7 +227,7 @@ export const load = async ({ locals, url }: Parameters<PageServerLoad>[0]) => {
     });
   });
 
-  // Convert Map to Array and add recent communications
+  // Convert Map to Array and add recent communications and attendance data
   const studentsWithMissingWorkArray = [];
   for (const [studentId, studentData] of studentsWithMissingWork) {
     // Get recent communications to this student
@@ -246,6 +246,57 @@ export const load = async ({ locals, url }: Parameters<PageServerLoad>[0]) => {
       take: 1,
     });
 
+    // Get attendance data for this student in instructor's courses
+    const attendanceRecords = await db.attendance.findMany({
+      where: {
+        studentId,
+        course: {
+          instructorId: session.user.id
+        },
+        date: {
+          gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // Last 30 days
+        }
+      },
+      include: {
+        course: {
+          select: {
+            code: true,
+            title: true
+          }
+        }
+      },
+      orderBy: {
+        date: 'desc'
+      }
+    });
+
+    // Calculate attendance metrics
+    const totalClasses = attendanceRecords.length;
+    const presentCount = attendanceRecords.filter(r => r.status === 'PRESENT').length;
+    const absentCount = attendanceRecords.filter(r => r.status === 'ABSENT').length;
+    const lateCount = attendanceRecords.filter(r => r.status === 'LATE').length;
+    const excusedCount = attendanceRecords.filter(r => r.status === 'EXCUSED').length;
+    
+    const attendanceRate = totalClasses > 0 ? Math.round(((presentCount + lateCount + excusedCount) / totalClasses) * 100) : 100;
+    
+    // Get most recent attendance record for "last seen"
+    const lastAttendance = attendanceRecords.find(r => r.status === 'PRESENT' || r.status === 'LATE');
+    const lastSeenDate = lastAttendance ? lastAttendance.date : null;
+    const daysSinceLastSeen = lastSeenDate 
+      ? Math.floor((now.getTime() - new Date(lastSeenDate).getTime()) / (1000 * 60 * 60 * 24))
+      : null;
+
+    // Get recent attendance comments
+    const recentAttendanceComments = attendanceRecords
+      .filter(r => r.notes && r.notes.trim() !== '')
+      .slice(0, 3)
+      .map(r => ({
+        date: r.date,
+        status: r.status,
+        notes: r.notes,
+        courseCode: r.course.code
+      }));
+
     studentsWithMissingWorkArray.push({
       ...studentData,
       courses: Array.from(studentData.courses),
@@ -253,6 +304,18 @@ export const load = async ({ locals, url }: Parameters<PageServerLoad>[0]) => {
       daysSinceLastCommunication: recentCommunications[0] 
         ? Math.floor((now.getTime() - new Date(recentCommunications[0].sentAt).getTime()) / (1000 * 60 * 60 * 24))
         : null,
+      // Attendance data
+      attendanceMetrics: {
+        totalClasses,
+        presentCount,
+        absentCount,
+        lateCount,
+        excusedCount,
+        attendanceRate,
+        lastSeenDate,
+        daysSinceLastSeen
+      },
+      recentAttendanceComments
     });
   }
 

@@ -702,6 +702,80 @@
                       </div>
                     </div>
 
+                    <!-- Attendance Information -->
+                    {#if studentData.attendanceMetrics}
+                      <div class="mt-4 border-t border-gray-100 pt-3">
+                        <h5 class="text-sm font-medium text-gray-700 mb-2">Attendance Summary (Last 30 days)</h5>
+                        <div class="grid grid-cols-4 gap-3 mb-3">
+                          <div class="text-center">
+                            <div class="text-lg font-semibold {studentData.attendanceMetrics.attendanceRate >= 90 ? 'text-green-600' : studentData.attendanceMetrics.attendanceRate >= 75 ? 'text-yellow-600' : 'text-red-600'}">
+                              {studentData.attendanceMetrics.attendanceRate}%
+                            </div>
+                            <div class="text-xs text-gray-500">Rate</div>
+                          </div>
+                          <div class="text-center">
+                            <div class="text-sm font-semibold text-green-600">
+                              {studentData.attendanceMetrics.presentCount}
+                            </div>
+                            <div class="text-xs text-gray-500">Present</div>
+                          </div>
+                          <div class="text-center">
+                            <div class="text-sm font-semibold text-red-600">
+                              {studentData.attendanceMetrics.absentCount}
+                            </div>
+                            <div class="text-xs text-gray-500">Absent</div>
+                          </div>
+                          <div class="text-center">
+                            <div class="text-sm font-semibold text-gray-600">
+                              {studentData.attendanceMetrics.totalClasses}
+                            </div>
+                            <div class="text-xs text-gray-500">Classes</div>
+                          </div>
+                        </div>
+                        
+                        {#if studentData.attendanceMetrics.lastSeenDate}
+                          <div class="text-sm">
+                            <span class="text-gray-600">Last seen:</span>
+                            <span class="font-medium {studentData.attendanceMetrics.daysSinceLastSeen > 7 ? 'text-red-600' : studentData.attendanceMetrics.daysSinceLastSeen > 3 ? 'text-yellow-600' : 'text-green-600'}">
+                              {new Date(studentData.attendanceMetrics.lastSeenDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              ({studentData.attendanceMetrics.daysSinceLastSeen} days ago)
+                            </span>
+                          </div>
+                        {:else}
+                          <div class="text-sm text-red-600">
+                            <span class="font-medium">⚠ No recent attendance records</span>
+                          </div>
+                        {/if}
+
+                        <!-- Recent Attendance Comments -->
+                        {#if studentData.recentAttendanceComments && studentData.recentAttendanceComments.length > 0}
+                          <div class="mt-3">
+                            <h6 class="text-xs font-medium text-gray-600 mb-2">Recent Comments:</h6>
+                            <div class="space-y-2">
+                              {#each studentData.recentAttendanceComments as comment}
+                                <div class="p-2 bg-yellow-50 rounded-md text-xs">
+                                  <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-medium text-gray-600">
+                                      {comment.courseCode} • {new Date(comment.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                    </span>
+                                    <span class="text-xs px-1.5 py-0.5 rounded {
+                                      comment.status === 'ABSENT' ? 'bg-red-100 text-red-700' :
+                                      comment.status === 'LATE' ? 'bg-yellow-100 text-yellow-700' :
+                                      comment.status === 'EXCUSED' ? 'bg-blue-100 text-blue-700' :
+                                      'bg-gray-100 text-gray-700'
+                                    }">
+                                      {comment.status.toLowerCase()}
+                                    </span>
+                                  </div>
+                                  <p class="text-gray-700 text-xs">💬 {comment.notes}</p>
+                                </div>
+                              {/each}
+                            </div>
+                          </div>
+                        {/if}
+                      </div>
+                    {/if}
+
                     <!-- Last Communication -->
                     {#if studentData.lastCommunication}
                       <div class="mt-3 p-2 bg-blue-50 rounded text-xs">

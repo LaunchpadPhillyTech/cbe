@@ -42,6 +42,13 @@ model User {
   communicationsReceived StudentCommunication[] @relation("StudentCommunications")
   communicationsSent     StudentCommunication[] @relation("InstructorCommunications")
   
+  // Attendance relationships
+  attendanceRecords      Attendance[] @relation("StudentAttendance")
+  attendanceMarked       Attendance[] @relation("AttendanceMarker")
+  
+  // Course content relationships
+  createdContent         CourseContent[] @relation("ContentCreator")
+  
   @@map("users")
 }
 
@@ -136,6 +143,9 @@ model Course {
   instructor   User @relation("CourseInstructor", fields: [instructorId], references: [id])
   enrollments  CourseEnrollment[]
   assignments  Assignment[]
+  attendance   Attendance[]
+  content      CourseContent[]
+  modules      CourseModule[]
   
   @@map("courses")
 }
@@ -438,4 +448,99 @@ enum CommunicationType {
   GENERAL_FOLLOWUP
   OFFICE_HOURS_INVITATION
   COURSE_ANNOUNCEMENT
+}
+
+// Attendance System
+model Attendance {
+  id        String @id @default(cuid())
+  courseId  String @map("course_id")
+  studentId String @map("student_id")
+  date      DateTime @db.Date // Date of class
+  status    AttendanceStatus
+  notes     String? @db.Text // Optional notes for tardiness/absence reasons
+  markedAt  DateTime @default(now()) @map("marked_at")
+  markedById String @map("marked_by_id") // Instructor who marked attendance
+  
+  // Relationships
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student   User @relation("StudentAttendance", fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy  User @relation("AttendanceMarker", fields: [markedById], references: [id])
+  
+  @@unique([courseId, studentId, date])
+  @@map("attendance")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+// Course Content Management System
+model CourseContent {
+  id           String @id @default(cuid())
+  courseId     String @map("course_id")
+  title        String
+  description  String?
+  type         ContentType
+  order        Int // For ordering content within course
+  
+  // Content storage
+  markdownContent String @db.Text @map("markdown_content")
+  jsonContent     Json @map("json_content") // Parsed structured content
+  
+  // Metadata
+  isPublished  Boolean @default(false) @map("is_published")
+  createdById  String @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  course       Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy    User @relation("ContentCreator", fields: [createdById], references: [id])
+  moduleItems  ModuleContent[] @relation("ModuleContentItems")
+  
+  @@map("course_content")
+}
+
+model CourseModule {
+  id          String @id @default(cuid())
+  courseId    String @map("course_id")
+  title       String
+  description String?
+  order       Int // For ordering modules within course
+  isPublished Boolean @default(false) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  contents    ModuleContent[]
+  
+  @@map("course_modules")
+}
+
+model ModuleContent {
+  id           String @id @default(cuid())
+  moduleId     String @map("module_id")
+  contentId    String @map("content_id")
+  order        Int // For ordering content within module
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  module       CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  content      CourseContent @relation("ModuleContentItems", fields: [contentId], references: [id], onDelete: Cascade)
+  
+  @@unique([moduleId, contentId])
+  @@map("module_content")
+}
+
+enum ContentType {
+  LESSON
+  SLIDES
+  READING
+  VIDEO
+  ASSIGNMENT_INSTRUCTIONS
+  SUPPLEMENTARY
 }

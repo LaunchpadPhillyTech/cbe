@@ -334,18 +334,85 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     });
   });
 
-  const studentAnalytics = Array.from(studentPerformance.entries()).map(([studentId, stats]) => {
-    const student = assignments.flatMap(a => a.submissions).find(s => s.student.id === studentId)?.student;
-    return {
-      studentId,
-      studentName: student?.name || 'Unknown',
-      studentEmail: student?.email || '',
-      totalSubmissions: stats.submissions,
-      avgScore: stats.submissions > 0 ? Math.round(stats.total / stats.submissions) : 0,
-      onTimeRate: stats.submissions > 0 ? Math.round((stats.onTime / stats.submissions) * 100) : 0,
-      status: stats.submissions > 0 && Math.round(stats.total / stats.submissions) < 60 ? 'at-risk' : 'good'
-    };
-  }).sort((a, b) => a.avgScore - b.avgScore);
+  // Get attendance data for student analytics
+  const studentAnalyticsWithAttendance = await Promise.all(
+    Array.from(studentPerformance.entries()).map(async ([studentId, stats]) => {
+      const student = assignments.flatMap(a => a.submissions).find(s => s.student.id === studentId)?.student;
+      
+      // Get attendance data for this student
+      const attendanceRecords = await db.attendance.findMany({
+        where: {
+          studentId,
+          course: {
+            instructorId: session.user.id
+          },
+          date: {
+            gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), // Last 30 days
+          }
+        },
+        orderBy: {
+          date: 'desc'
+        }
+      });
+
+      // Calculate attendance metrics
+      const totalClasses = attendanceRecords.length;
+      const presentCount = attendanceRecords.filter(r => r.status === 'PRESENT').length;
+      const absentCount = attendanceRecords.filter(r => r.status === 'ABSENT').length;
+      const lateCount = attendanceRecords.filter(r => r.status === 'LATE').length;
+      const excusedCount = attendanceRecords.filter(r => r.status === 'EXCUSED').length;
+      
+      const attendanceRate = totalClasses > 0 ? Math.round(((presentCount + lateCount + excusedCount) / totalClasses) * 100) : 100;
+      
+      // Get most recent attendance record for "last seen"
+      const lastAttendance = attendanceRecords.find(r => r.status === 'PRESENT' || r.status === 'LATE');
+      const lastSeenDate = lastAttendance ? lastAttendance.date : null;
+      const daysSinceLastSeen = lastSeenDate 
+        ? Math.floor((now.getTime() - new Date(lastSeenDate).getTime()) / (1000 * 60 * 60 * 24))
+        : null;
+
+      const avgScore = stats.submissions > 0 ? Math.round(stats.total / stats.submissions) : 0;
+      const onTimeRate = stats.submissions > 0 ? Math.round((stats.onTime / stats.submissions) * 100) : 0;
+
+      // Determine overall status considering both academic and attendance performance
+      let status = 'good';
+      if (avgScore < 60 || attendanceRate < 75) {
+        status = 'at-risk';
+      } else if (avgScore < 75 || attendanceRate < 85) {
+        status = 'needs-attention';
+      }
+
+      return {
+        studentId,
+        studentName: student?.name || 'Unknown',
+        studentEmail: student?.email || '',
+        totalSubmissions: stats.submissions,
+        avgScore,
+        onTimeRate,
+        status,
+        // Attendance metrics
+        attendanceMetrics: {
+          totalClasses,
+          presentCount,
+          absentCount,
+          lateCount,
+          excusedCount,
+          attendanceRate,
+          lastSeenDate,
+          daysSinceLastSeen
+        }
+      };
+    })
+  );
+
+  const studentAnalytics = studentAnalyticsWithAttendance.sort((a, b) => {
+    // Sort by status priority first (at-risk first), then by score
+    if (a.status !== b.status) {
+      const statusPriority = { 'at-risk': 0, 'needs-attention': 1, 'good': 2 };
+      return statusPriority[a.status as keyof typeof statusPriority] - statusPriority[b.status as keyof typeof statusPriority];
+    }
+    return a.avgScore - b.avgScore;
+  });
 
   const overallStats = {
     totalAssignments,
