@@ -15,6 +15,22 @@
   let dueDate = $state('');
   let isGenerating = $state(false);
   let generatedContent = $state('');
+  let createInteractiveQuiz = $state(false);
+  let isEditingContent = $state(false);
+  let editableContent = $state('');
+  let isSaving = $state(false);
+  let generatedQuiz = $state<any>(null);
+  
+  // Student targeting state
+  let targetingMode = $state('ALL_ENROLLED');
+  let selectedStudents = $state(new Set<string>());
+  let studentSearchTerm = $state('');
+  
+  // Delete assignment state
+  let showDeleteModal = $state(false);
+  let assignmentToDelete = $state<any>(null);
+  let deleteConfirmationText = $state('');
+  let isDeleting = $state(false);
   
   // Toggle functions with proper reactivity
   function toggleDomain(domainId: string) {
@@ -71,9 +87,57 @@
     }
   }
   
+  // Student targeting helper functions
+  function getSelectedCourseStudents() {
+    if (!selectedCourse) return [];
+    const course = data.courses.find(c => c.id === selectedCourse);
+    return (course as any)?.enrollments?.map((e: any) => e.student) || [];
+  }
+  
+  function getFilteredStudents() {
+    const students = getSelectedCourseStudents();
+    if (!studentSearchTerm) return students;
+    
+    const searchLower = studentSearchTerm.toLowerCase();
+    return students.filter((student: any) => 
+      student.name?.toLowerCase().includes(searchLower) ||
+      student.email.toLowerCase().includes(searchLower)
+    );
+  }
+  
+  function toggleStudent(studentId: string) {
+    if (selectedStudents.has(studentId)) {
+      selectedStudents.delete(studentId);
+    } else {
+      selectedStudents.add(studentId);
+    }
+    selectedStudents = new Set(selectedStudents);
+  }
+  
+  function selectAllFilteredStudents() {
+    const filteredStudents = getFilteredStudents();
+    filteredStudents.forEach((student: any) => selectedStudents.add(student.id));
+    selectedStudents = new Set(selectedStudents);
+  }
+  
+  function clearSelectedStudents() {
+    selectedStudents = new Set();
+  }
+  
+  // Reset student selection when course changes
+  function handleCourseChange() {
+    selectedStudents = new Set();
+    studentSearchTerm = '';
+  }
+  
   async function generateAssessment() {
     if (selectedIndicators.size === 0 || !assignmentTitle || !selectedCourse) {
       alert('Please fill in all required fields and select at least one indicator.');
+      return;
+    }
+    
+    if (targetingMode === 'SPECIFIC' && selectedStudents.size === 0) {
+      alert('Please select at least one student for specific targeting, or choose "All Students".');
       return;
     }
     
@@ -91,7 +155,8 @@
           assessmentType,
           selectedIndicators: Array.from(selectedIndicators),
           courseId: selectedCourse,
-          dueDate: dueDate || null
+          dueDate: dueDate || null,
+          createInteractiveQuiz
         })
       });
       
@@ -101,6 +166,8 @@
       
       const result = await response.json();
       generatedContent = result.assessmentContent;
+      generatedQuiz = result.quiz;
+      editableContent = result.assessmentContent; // Initialize editable content
       
       // Show success message
       alert('Assessment generated successfully!');
@@ -170,6 +237,76 @@ D) [Option D]`,
     return templates[skill.level as keyof typeof templates] || templates[2];
   }
   
+  function editContent() {
+    isEditingContent = true;
+  }
+  
+  function cancelEdit() {
+    isEditingContent = false;
+    editableContent = generatedContent; // Reset to original content
+  }
+  
+  function saveContentChanges() {
+    generatedContent = editableContent;
+    isEditingContent = false;
+    alert('Content changes saved!');
+  }
+  
+  async function saveAssignment() {
+    if (!generatedContent) {
+      alert('No content to save. Please generate an assessment first.');
+      return;
+    }
+    
+    isSaving = true;
+    
+    try {
+      // Create assignment data
+      const assignmentData = {
+        title: assignmentTitle,
+        description: assignmentDescription,
+        content: generatedContent,
+        courseId: selectedCourse,
+        dueDate: dueDate || null,
+        isPublished: true, // Mark as published when saved
+        assessmentType,
+        selectedIndicators: Array.from(selectedIndicators),
+        hasQuiz: !!generatedQuiz,
+        targetingMode,
+        selectedStudents: targetingMode === 'SPECIFIC' ? Array.from(selectedStudents) : []
+      };
+      
+      const response = await fetch('/api/assignments/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(assignmentData)
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to save assignment');
+      }
+      
+      const result = await response.json();
+      
+      // Show success message and optionally redirect
+      alert('Assignment saved and published successfully!');
+      
+      // Reset form and go back to list view
+      resetForm();
+      
+      // Optionally reload the page to show the new assignment
+      window.location.reload();
+      
+    } catch (error) {
+      console.error('Error saving assignment:', error);
+      alert('Failed to save assignment. Please try again.');
+    } finally {
+      isSaving = false;
+    }
+  }
+
   function resetForm() {
     showCreateForm = false;
     selectedIndicators = new Set();
@@ -181,6 +318,60 @@ D) [Option D]`,
     selectedCourse = '';
     dueDate = '';
     generatedContent = '';
+    createInteractiveQuiz = false;
+    isEditingContent = false;
+    editableContent = '';
+    generatedQuiz = null;
+    targetingMode = 'ALL_ENROLLED';
+    selectedStudents = new Set();
+    studentSearchTerm = '';
+  }
+  
+  // Delete assignment functions
+  function confirmDeleteAssignment(assignment: any) {
+    assignmentToDelete = assignment;
+    deleteConfirmationText = '';
+    showDeleteModal = true;
+  }
+  
+  function cancelDelete() {
+    showDeleteModal = false;
+    assignmentToDelete = null;
+    deleteConfirmationText = '';
+  }
+  
+  async function deleteAssignment() {
+    if (!assignmentToDelete || deleteConfirmationText !== assignmentToDelete.title) {
+      alert('Please type the exact assignment title to confirm deletion.');
+      return;
+    }
+    
+    isDeleting = true;
+    
+    try {
+      const response = await fetch(`/api/assignments/${assignmentToDelete.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to delete assignment');
+      }
+      
+      // Show success message and reload the page
+      alert('Assignment deleted successfully!');
+      window.location.reload();
+      
+    } catch (error: any) {
+      console.error('Error deleting assignment:', error);
+      alert(`Failed to delete assignment: ${error.message || 'Unknown error'}`);
+    } finally {
+      isDeleting = false;
+      cancelDelete();
+    }
   }
 </script>
 
@@ -244,6 +435,7 @@ D) [Option D]`,
             <select 
               id="course"
               bind:value={selectedCourse}
+              onchange={handleCourseChange}
               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500 sm:text-sm"
             >
               <option value="">Select a course</option>
@@ -278,6 +470,24 @@ D) [Option D]`,
           </div>
         </div>
 
+        <!-- Interactive Quiz Option -->
+        {#if assessmentType === 'quiz'}
+          <div class="mb-6">
+            <div class="flex items-center">
+              <input 
+                type="checkbox" 
+                id="interactive-quiz"
+                bind:checked={createInteractiveQuiz}
+                class="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+              />
+              <label for="interactive-quiz" class="ml-2 block text-sm text-gray-900">
+                Create Interactive Quiz 
+                <span class="text-gray-500">(enables auto-grading, AI feedback, and learning recommendations)</span>
+              </label>
+            </div>
+          </div>
+        {/if}
+
         <div class="mb-6">
           <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
           <textarea 
@@ -288,6 +498,132 @@ D) [Option D]`,
             placeholder="Describe the assignment objectives and requirements"
           ></textarea>
         </div>
+
+        <!-- Student Targeting Section -->
+        {#if selectedCourse}
+          <div class="mb-6">
+            <h4 class="text-md font-medium text-gray-900 mb-4">Student Targeting</h4>
+            
+            <!-- Targeting Mode Selection -->
+            <div class="mb-4">
+              <fieldset>
+                <legend class="sr-only">Select targeting mode</legend>
+                <div class="space-y-3">
+                  <div class="flex items-center">
+                    <input 
+                      id="all-students"
+                      type="radio" 
+                      bind:group={targetingMode}
+                      value="ALL_ENROLLED"
+                      class="h-4 w-4 border-gray-300 text-purple-600 focus:ring-purple-500"
+                    />
+                    <label for="all-students" class="ml-3 block text-sm font-medium text-gray-700">
+                      All Students
+                      <span class="text-gray-500 font-normal">
+                        (Assign to all {getSelectedCourseStudents().length} enrolled students)
+                      </span>
+                    </label>
+                  </div>
+                  <div class="flex items-center">
+                    <input 
+                      id="specific-students"
+                      type="radio" 
+                      bind:group={targetingMode}
+                      value="SPECIFIC"
+                      class="h-4 w-4 border-gray-300 text-purple-600 focus:ring-purple-500"
+                    />
+                    <label for="specific-students" class="ml-3 block text-sm font-medium text-gray-700">
+                      Specific Students
+                      <span class="text-gray-500 font-normal">
+                        (Select individual students)
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+
+            <!-- Student Selection Interface -->
+            {#if targetingMode === 'SPECIFIC'}
+              <div class="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                <!-- Search and Controls -->
+                <div class="mb-4">
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="flex-1 max-w-md">
+                      <label for="student-search" class="sr-only">Search students</label>
+                      <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <svg class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+                          </svg>
+                        </div>
+                        <input 
+                          id="student-search"
+                          type="text" 
+                          bind:value={studentSearchTerm}
+                          placeholder="Search by name or email..."
+                          class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div class="ml-4 flex space-x-2">
+                      <button 
+                        type="button"
+                        onclick={selectAllFilteredStudents}
+                        disabled={getFilteredStudents().length === 0}
+                        class="text-sm text-purple-600 hover:text-purple-500 disabled:text-gray-400 disabled:cursor-not-allowed"
+                      >
+                        Select All
+                      </button>
+                      <span class="text-gray-300">|</span>
+                      <button 
+                        type="button"
+                        onclick={clearSelectedStudents}
+                        disabled={selectedStudents.size === 0}
+                        class="text-sm text-purple-600 hover:text-purple-500 disabled:text-gray-400 disabled:cursor-not-allowed"
+                      >
+                        Clear All
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <!-- Selected Count -->
+                  <p class="text-sm text-gray-600">
+                    {selectedStudents.size} of {getSelectedCourseStudents().length} students selected
+                  </p>
+                </div>
+
+                <!-- Student List -->
+                <div class="max-h-48 overflow-y-auto space-y-2">
+                  {#each getFilteredStudents() as student}
+                    <label class="flex items-center p-2 rounded hover:bg-white transition-colors cursor-pointer">
+                      <input 
+                        type="checkbox" 
+                        checked={selectedStudents.has(student.id)}
+                        onchange={() => toggleStudent(student.id)}
+                        class="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                      />
+                      <div class="ml-3 min-w-0 flex-1">
+                        <div class="text-sm font-medium text-gray-900">
+                          {student.name || 'Unnamed Student'}
+                        </div>
+                        <div class="text-sm text-gray-500">
+                          {student.email}
+                        </div>
+                      </div>
+                    </label>
+                  {:else}
+                    <div class="text-center py-4">
+                      <p class="text-sm text-gray-500">
+                        {studentSearchTerm ? 'No students match your search.' : 'No students enrolled in this course.'}
+                      </p>
+                    </div>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+          </div>
+        {/if}
 
         <!-- Indicator Selection -->
         <div class="mb-6">
@@ -409,7 +745,7 @@ D) [Option D]`,
           </button>
           <button 
             onclick={generateAssessment}
-            disabled={isGenerating || selectedIndicators.size === 0 || !assignmentTitle || !selectedCourse}
+            disabled={isGenerating || selectedIndicators.size === 0 || !assignmentTitle || !selectedCourse || (targetingMode === 'SPECIFIC' && selectedStudents.size === 0)}
             class="rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {#if isGenerating}
@@ -431,17 +767,76 @@ D) [Option D]`,
       <div class="mb-8 bg-white shadow sm:rounded-lg">
         <div class="px-4 py-5 sm:p-6">
           <h3 class="text-lg font-medium text-gray-900 mb-4">Generated Assessment Preview</h3>
-          <div class="prose prose-sm max-w-none bg-gray-50 p-4 rounded-lg">
-            <pre class="whitespace-pre-wrap font-sans">{generatedContent}</pre>
-          </div>
-          <div class="mt-4 flex justify-end space-x-3">
-            <button class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
-              Edit Content
-            </button>
-            <button class="rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500">
-              Save Assignment
-            </button>
-          </div>
+          
+          {#if isEditingContent}
+            <!-- Editing Mode -->
+            <div class="space-y-4">
+              <div>
+                <label for="content-editor" class="block text-sm font-medium text-gray-700 mb-2">Edit Content:</label>
+                <textarea
+                  id="content-editor"
+                  bind:value={editableContent}
+                  rows="20"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="Edit your assessment content here..."
+                ></textarea>
+              </div>
+              <div class="flex justify-end space-x-3">
+                <button 
+                  onclick={cancelEdit}
+                  class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onclick={saveContentChanges}
+                  class="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          {:else}
+            <!-- Preview Mode -->
+            <div class="prose prose-sm max-w-none bg-gray-50 p-4 rounded-lg">
+              <pre class="whitespace-pre-wrap font-sans">{generatedContent}</pre>
+            </div>
+            <div class="mt-4 flex justify-end space-x-3">
+              <button 
+                onclick={editContent}
+                class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
+              >
+                Edit Content
+              </button>
+              <button 
+                onclick={saveAssignment}
+                disabled={isSaving}
+                class="rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {#if isSaving}
+                  <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Saving...
+                {:else}
+                  Save Assignment
+                {/if}
+              </button>
+            </div>
+          {/if}
+          
+          {#if generatedQuiz}
+            <div class="mt-4 p-3 bg-blue-50 rounded-lg">
+              <div class="flex items-center">
+                <svg class="h-5 w-5 text-blue-600 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span class="text-sm font-medium text-blue-800">Interactive Quiz Created</span>
+              </div>
+              <p class="text-sm text-blue-700 mt-1">This assignment includes an interactive quiz that students can take online with automatic grading and AI feedback.</p>
+            </div>
+          {/if}
         </div>
       </div>
     {/if}
@@ -497,11 +892,31 @@ D) [Option D]`,
                 </div>
               </div>
               <div class="flex items-center space-x-2">
-                <button class="text-purple-600 hover:text-purple-900 text-sm font-medium">
-                  Edit
-                </button>
-                <button class="text-gray-600 hover:text-gray-900 text-sm font-medium">
+                <a 
+                  href="/instructor/assignments/{assignment.id}"
+                  class="text-gray-600 hover:text-gray-900 text-sm font-medium"
+                >
                   View
+                </a>
+                {#if assignment._count.submissions > 0}
+                  <a 
+                    href="/instructor/grading?assignment={assignment.id}"
+                    class="text-yellow-600 hover:text-yellow-900 text-sm font-medium"
+                  >
+                    Grade
+                  </a>
+                {/if}
+                <a 
+                  href="/instructor/assignments/{assignment.id}/edit"
+                  class="text-purple-600 hover:text-purple-900 text-sm font-medium"
+                >
+                  Edit
+                </a>
+                <button 
+                  onclick={() => confirmDeleteAssignment(assignment)}
+                  class="text-red-600 hover:text-red-900 text-sm font-medium"
+                >
+                  Delete
                 </button>
               </div>
             </div>
@@ -510,4 +925,77 @@ D) [Option D]`,
       </ul>
     {/if}
   </div>
+
+  <!-- Delete Confirmation Modal -->
+  {#if showDeleteModal && assignmentToDelete}
+    <div 
+      class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity z-50" 
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+      onclick={cancelDelete}
+      onkeydown={(e) => e.key === 'Escape' && cancelDelete()}
+    ></div>
+    <div class="fixed inset-0 z-50 overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
+          <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+            <div class="sm:flex sm:items-start">
+              <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+              </div>
+              <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                <h3 class="text-base font-semibold leading-6 text-gray-900" id="modal-title">
+                  Delete Assignment
+                </h3>
+                <div class="mt-2">
+                  <p class="text-sm text-gray-500">
+                    Are you sure you want to delete the assignment "<strong>{assignmentToDelete.title}</strong>"? This action cannot be undone and will permanently delete all submissions and related data.
+                  </p>
+                  <div class="mt-4">
+                    <label for="delete-confirmation" class="block text-sm font-medium text-gray-700">
+                      Type the assignment title to confirm:
+                    </label>
+                    <input 
+                      id="delete-confirmation"
+                      type="text" 
+                      bind:value={deleteConfirmationText}
+                      placeholder={assignmentToDelete.title}
+                      class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+            <button 
+              onclick={deleteAssignment}
+              disabled={isDeleting || deleteConfirmationText !== assignmentToDelete.title}
+              class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {#if isDeleting}
+                <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Deleting...
+              {:else}
+                Delete Assignment
+              {/if}
+            </button>
+            <button 
+              onclick={cancelDelete}
+              disabled={isDeleting}
+              class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {/if}
 </div>

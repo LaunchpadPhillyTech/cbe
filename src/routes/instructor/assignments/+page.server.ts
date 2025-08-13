@@ -64,7 +64,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     }
   });
   
-  // Load instructor's courses for assignment creation
+  // Load instructor's courses for assignment creation with enrolled students
   const courses = await db.course.findMany({
     where: {
       instructorId: session.user.id
@@ -73,7 +73,23 @@ export const load: PageServerLoad = async ({ locals }) => {
       id: true,
       title: true,
       code: true,
-      isActive: true
+      isActive: true,
+      enrollments: {
+        select: {
+          student: {
+            select: {
+              id: true,
+              name: true,
+              email: true
+            }
+          }
+        },
+        orderBy: {
+          student: {
+            name: 'asc'
+          }
+        }
+      }
     },
     orderBy: {
       title: 'asc'

@@ -1,6 +1,11 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db.js';
+import OpenAI from 'openai';
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   try {
@@ -16,7 +21,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       assessmentType, 
       selectedIndicators, 
       courseId,
-      dueDate 
+      dueDate,
+      createInteractiveQuiz // New option for structured quiz
     } = await request.json();
 
     // Validate required fields
@@ -80,9 +86,57 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       }
     });
 
+    let quiz = null;
+
+    // If creating an interactive quiz, parse the content and create quiz structure
+    if (createInteractiveQuiz && assessmentType === 'quiz') {
+      try {
+        // Parse the markdown content into structured quiz data using OpenAI directly
+        const quizData = await parseQuizWithAI(assessmentContent);
+
+        // Create the quiz record
+        quiz = await db.quiz.create({
+            data: {
+              title: assignmentTitle,
+              description: assignmentDescription || '',
+              assignmentId: assignment.id,
+              markdownContent: assessmentContent,
+              jsonContent: quizData,
+              timeLimit: assessmentType === 'quiz' ? 60 : null, // Default 60 minutes for quizzes
+              maxAttempts: 3,
+              passingScore: 70.0
+            }
+          });
+
+        // Create quiz questions
+        if (quizData.questions && Array.isArray(quizData.questions)) {
+          const questionPromises = quizData.questions.map((q: any, index: number) => 
+            db.quizQuestion.create({
+              data: {
+                quizId: quiz.id,
+                competencyCode: q.code || skills[0]?.code || 'UNKNOWN',
+                questionType: mapQuestionType(q.type),
+                prompt: q.prompt,
+                options: q.options || [],
+                correctAnswer: q.correct_answer,
+                evaluationCriteria: q.evaluation_criteria,
+                points: q.points || 1.0,
+                order: index + 1
+              }
+            })
+          );
+          
+          await Promise.all(questionPromises);
+        }
+      } catch (parseError) {
+        console.warn('Failed to create interactive quiz, continuing with basic assignment:', parseError);
+      }
+    }
+
     return json({
       success: true,
       assignment,
+      quiz,
       assessmentContent
     });
 
@@ -282,4 +336,121 @@ function generateAssessmentRubric(skills: any[]): string {
   });
   
   return content;
+}
+
+function mapQuestionType(type: string): string {
+  switch (type?.toLowerCase()) {
+    case 'multiple_choice':
+      return 'MULTIPLE_CHOICE';
+    case 'short_answer':
+      return 'SHORT_ANSWER';
+    case 'essay':
+      return 'ESSAY';
+    case 'true_false':
+      return 'TRUE_FALSE';
+    case 'fill_blank':
+      return 'FILL_BLANK';
+    default:
+      return 'SHORT_ANSWER';
+  }
+}
+
+async function parseQuizWithAI(markdown: string): Promise<any> {
+  // Create the prompt for parsing quiz content
+  const prompt = `You are a parser that reads quiz content written in markdown and converts it into structured JSON for use in an interactive quiz application.
+
+### Input
+The input will be markdown that contains:
+- Title
+- Description
+- Assessment Type
+- Competency Indicators
+- Questions (multiple choice, short answer, etc.)
+- Rubric / scoring criteria
+
+### Output
+Produce **valid JSON** in the following schema:
+
+{
+  "title": string,
+  "description": string,
+  "assessment_type": string,
+  "competency_indicators": [
+    {
+      "code": string,
+      "level": number,
+      "name": string,
+      "domain": string,
+      "competency": string,
+      "indicator": string,
+      "assessment_criteria": string
+    }
+  ],
+  "questions": [
+    {
+      "id": string,
+      "code": string,        // links to competency code
+      "type": "multiple_choice" | "short_answer" | "essay" | "true_false" | "fill_blank",
+      "prompt": string,
+      "options": [string],   // only if multiple_choice or true_false
+      "correct_answer": string | null,
+      "evaluation_criteria": string | null,
+      "points": number
+    }
+  ],
+  "rubric": [
+    {
+      "competency_code": string,
+      "criteria": {
+        "exemplary": string,
+        "proficient": string,
+        "developing": string,
+        "beginning": string
+      }
+    }
+  ]
+}
+
+### Rules
+- Ensure the indicators and questions are linked by competency codes.
+- Use the competency codes from the markdown headings.
+- Maintain the structure of competencies, skills, and indicators as provided.   
+- All text from markdown should be preserved exactly, except markdown formatting markers.
+- Extract competency codes (like "CCC.1.1.1") from headings and link them to relevant questions.
+- Keep question \`id\` unique (can be generated as "q1", "q2", etc.).
+- Use \`null\` for fields that are not applicable.
+- Return **only JSON**, no extra text.
+- Assign appropriate point values based on question complexity (1-5 points).
+
+---
+
+${markdown}`;
+
+  // Validate OpenAI API key
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error('OpenAI API key is not configured');
+  }
+
+  // Call OpenAI API
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0
+  });
+
+  const responseContent = completion.choices[0].message.content;
+  
+  if (!responseContent) {
+    throw new Error('No response from OpenAI');
+  }
+
+  // Parse the JSON response
+  const jsonOutput = JSON.parse(responseContent);
+
+  // Validate required fields
+  if (!jsonOutput.title || !jsonOutput.questions || !Array.isArray(jsonOutput.questions)) {
+    throw new Error('Invalid quiz format: missing required fields');
+  }
+
+  return jsonOutput;
 }

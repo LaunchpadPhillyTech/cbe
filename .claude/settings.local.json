@@ -18,7 +18,12 @@
       "Bash(pnpm db:studio:*)",
       "Bash(node:*)",
       "Bash(pnpm check:*)",
-      "Bash(pnpm run:*)"
+      "Bash(pnpm run:*)",
+      "Bash(pnpm db:push:*)",
+      "Bash(pnpm db:seed:*)",
+      "Bash(find:*)",
+      "Bash(pnpm dev:*)",
+      "Bash(pnpm build:*)"
     ],
     "deny": []
   }
