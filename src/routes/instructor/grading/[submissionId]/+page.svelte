@@ -73,12 +73,14 @@
   }
   
   // Calculate percentage for display
-  $: percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
+  let percentage = $derived(maxScore > 0 ? Math.round((score / maxScore) * 100) : 0);
   
   // Show success message if form was submitted successfully
-  $: if (form?.success) {
-    alert(form.message);
-  }
+  $effect(() => {
+    if (form?.success) {
+      alert(form.message);
+    }
+  });
 </script>
 
 <div class="px-4 py-6 sm:px-0">

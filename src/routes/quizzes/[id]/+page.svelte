@@ -120,10 +120,10 @@
     };
   });
   
-  $: currentQuestion = data.questions[currentQuestionIndex];
-  $: answeredCount = answers.size;
-  $: allQuestionsAnswered = answeredCount === data.questions.length;
-  $: progress = (answeredCount / data.questions.length) * 100;
+  let currentQuestion = $derived(data.questions[currentQuestionIndex]);
+  let answeredCount = $derived(answers.size);
+  let allQuestionsAnswered = $derived(answeredCount === data.questions.length);
+  let progress = $derived((answeredCount / data.questions.length) * 100);
 </script>
 
 <div class="max-w-4xl mx-auto px-4 py-6">
@@ -296,7 +296,7 @@
             {:else}
               <!-- Short Answer / Essay -->
               <textarea
-                bind:value={answers.get(currentQuestion.id)}
+                value={answers.get(currentQuestion.id) || ''}
                 oninput={(e) => selectAnswer(currentQuestion.id, e.target.value)}
                 placeholder="Type your answer here..."
                 rows={currentQuestion.questionType === 'ESSAY' ? 8 : 4}

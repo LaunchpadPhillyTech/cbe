@@ -2,6 +2,26 @@
   import type { PageData } from './$types';
   
   let { data }: { data: PageData } = $props();
+
+  function formatDate(date: string | Date) {
+    return new Date(date).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  function formatDueDate(date: string | Date) {
+    const dueDate = new Date(date);
+    const now = new Date();
+    const diffDays = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (diffDays < 0) return 'Overdue';
+    if (diffDays === 0) return 'Due today';
+    if (diffDays === 1) return 'Due tomorrow';
+    return `Due in ${diffDays} days`;
+  }
 </script>
 
 <div class="px-4 py-6 sm:px-0">
@@ -21,7 +41,7 @@
             <div class="ml-5 w-0 flex-1">
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate">My Courses</dt>
-                <dd class="text-lg font-medium text-gray-900">0 enrolled</dd>
+                <dd class="text-lg font-medium text-gray-900">{data.stats.totalCourses} enrolled</dd>
               </dl>
             </div>
           </div>
@@ -45,7 +65,7 @@
             <div class="ml-5 w-0 flex-1">
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate">Assignments</dt>
-                <dd class="text-lg font-medium text-gray-900">0 pending</dd>
+                <dd class="text-lg font-medium text-gray-900">{data.stats.pendingAssignments} pending</dd>
               </dl>
             </div>
           </div>
@@ -81,25 +101,25 @@
         </div>
       </div>
       
-      <!-- Competency Explorer -->
+      <!-- Learning Resources -->
       <div class="bg-white overflow-hidden shadow rounded-lg">
         <div class="p-5">
           <div class="flex items-center">
             <div class="flex-shrink-0">
-              <svg class="h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              <svg class="h-6 w-6 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
             </div>
             <div class="ml-5 w-0 flex-1">
               <dl>
-                <dt class="text-sm font-medium text-gray-500 truncate">Competencies</dt>
-                <dd class="text-lg font-medium text-gray-900">Explore framework</dd>
+                <dt class="text-sm font-medium text-gray-500 truncate">Learning</dt>
+                <dd class="text-lg font-medium text-gray-900">Study resources</dd>
               </dl>
             </div>
           </div>
           <div class="mt-4">
-            <a href="/competencies" class="text-indigo-600 hover:text-indigo-500">
-              Browse framework →
+            <a href="/learning-resources" class="text-orange-600 hover:text-orange-500">
+              Browse resources →
             </a>
           </div>
         </div>
@@ -117,7 +137,7 @@
             <div class="ml-5 w-0 flex-1">
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate">Notifications</dt>
-                <dd class="text-lg font-medium text-gray-900">0 unread</dd>
+                <dd class="text-lg font-medium text-gray-900">{data.stats.unreadNotifications} unread</dd>
               </dl>
             </div>
           </div>
@@ -155,25 +175,94 @@
       </div>
     </div>
     
-    <div class="mt-8 bg-green-50 border border-green-200 rounded-lg p-4">
-      <div class="flex">
-        <div class="flex-shrink-0">
-          <svg class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-          </svg>
+    <!-- Recent Activity Section -->
+    {#if data.stats.totalCourses > 0}
+      <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Upcoming Assignments -->
+        <div class="bg-white rounded-lg shadow">
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-medium text-gray-900">Upcoming Assignments</h3>
+              <a href="/student/assignments" class="text-sm text-blue-600 hover:text-blue-500">View all</a>
+            </div>
+            
+            {#if data.recentActivity.upcomingAssignments.length === 0}
+              <p class="text-sm text-gray-500">No upcoming assignments</p>
+            {:else}
+              <div class="space-y-3">
+                {#each data.recentActivity.upcomingAssignments as assignment}
+                  <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div class="flex-1">
+                      <p class="text-sm font-medium text-gray-900">{assignment.title}</p>
+                      <p class="text-xs text-gray-500">{assignment.course.code} - {assignment.course.title}</p>
+                    </div>
+                    <div class="text-right">
+                      {#if assignment.dueDate}
+                        <p class="text-xs text-orange-600 font-medium">{formatDueDate(assignment.dueDate)}</p>
+                      {/if}
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
         </div>
-        <div class="ml-3">
-          <h3 class="text-sm font-medium text-green-800">
-            Welcome to Your Learning Journey!
-          </h3>
-          <div class="mt-2 text-sm text-green-700">
-            <p>
-              Get started by enrolling in courses and exploring the competency framework. 
-              Track your progress as you complete assignments and develop your skills.
-            </p>
+
+        <!-- Recent Notifications -->
+        <div class="bg-white rounded-lg shadow">
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-medium text-gray-900">Recent Notifications</h3>
+              <a href="/student/notifications" class="text-sm text-blue-600 hover:text-blue-500">View all</a>
+            </div>
+            
+            {#if data.recentActivity.recentNotifications.length === 0}
+              <p class="text-sm text-gray-500">No recent notifications</p>
+            {:else}
+              <div class="space-y-3">
+                {#each data.recentActivity.recentNotifications as notification}
+                  <div class="flex items-start space-x-3 p-3 {notification.isRead ? 'bg-gray-50' : 'bg-blue-50'} rounded-lg">
+                    <div class="flex-shrink-0">
+                      {#if !notification.isRead}
+                        <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                      {:else}
+                        <div class="w-2 h-2 bg-gray-300 rounded-full mt-2"></div>
+                      {/if}
+                    </div>
+                    <div class="flex-1">
+                      <p class="text-sm font-medium text-gray-900">{notification.title}</p>
+                      <p class="text-xs text-gray-600 mt-1">{notification.message}</p>
+                      <p class="text-xs text-gray-500 mt-1">{formatDate(notification.sentAt)}</p>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
           </div>
         </div>
       </div>
-    </div>
+    {:else}
+      <!-- Welcome Message for New Students -->
+      <div class="mt-8 bg-green-50 border border-green-200 rounded-lg p-4">
+        <div class="flex">
+          <div class="flex-shrink-0">
+            <svg class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+            </svg>
+          </div>
+          <div class="ml-3">
+            <h3 class="text-sm font-medium text-green-800">
+              Welcome to Your Learning Journey!
+            </h3>
+            <div class="mt-2 text-sm text-green-700">
+              <p>
+                Get started by enrolling in courses and exploring the competency framework. 
+                Track your progress as you complete assignments and develop your skills.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    {/if}
   </div>
 </div>

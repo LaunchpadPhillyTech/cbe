@@ -2,6 +2,7 @@
   import type { PageData } from './$types';
   import { goto } from '$app/navigation';
   import { enhance } from '$app/forms';
+  import Modal from '$lib/components/Modal.svelte';
   
   let { data }: { data: PageData } = $props();
   
@@ -550,160 +551,137 @@
 </div>
 
 <!-- Create Course Modal -->
-{#if showCreateCourseModal}
-  <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick={() => showCreateCourseModal = false}></div>
+<Modal show={showCreateCourseModal} title="Create New Course" onclose={() => showCreateCourseModal = false}>
+  <form method="POST" action="?/createCourse" use:enhance={handleSubmit}>
+    <div>
+      <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 mb-4">
+        <svg class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+      </div>
       
-      <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+      <div class="space-y-4">
+        <div>
+          <label for="title" class="block text-sm font-medium text-gray-700">Course Title</label>
+          <input
+            type="text"
+            name="title"
+            id="title"
+            required
+            bind:value={newCourseData.title}
+            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            placeholder="Introduction to Programming"
+          />
+        </div>
+        
+        <div>
+          <label for="code" class="block text-sm font-medium text-gray-700">Course Code</label>
+          <input
+            type="text"
+            name="code"
+            id="code"
+            required
+            bind:value={newCourseData.code}
+            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            placeholder="CS101"
+          />
+        </div>
+        
+        <div>
+          <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
+          <textarea
+            name="description"
+            id="description"
+            rows="3"
+            bind:value={newCourseData.description}
+            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            placeholder="Course description..."
+          ></textarea>
+        </div>
+      </div>
       
-      <div class="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6">
-        <form method="POST" action="?/createCourse" use:enhance={handleSubmit}>
-          <div>
-            <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100">
-              <svg class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-lg leading-6 font-medium text-gray-900">Create New Course</h3>
-            </div>
-          </div>
-          
-          <div class="mt-5 space-y-4">
-            <div>
-              <label for="title" class="block text-sm font-medium text-gray-700">Course Title</label>
-              <input
-                type="text"
-                name="title"
-                id="title"
-                required
-                bind:value={newCourseData.title}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                placeholder="Introduction to Programming"
-              />
-            </div>
-            
-            <div>
-              <label for="code" class="block text-sm font-medium text-gray-700">Course Code</label>
-              <input
-                type="text"
-                name="code"
-                id="code"
-                required
-                bind:value={newCourseData.code}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                placeholder="CS101"
-              />
-            </div>
-            
-            <div>
-              <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
-              <textarea
-                name="description"
-                id="description"
-                rows="3"
-                bind:value={newCourseData.description}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                placeholder="Course description..."
-              ></textarea>
-            </div>
-          </div>
-          
-          <div class="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
-            >
-              {isSubmitting ? 'Creating...' : 'Create Course'}
-            </button>
-            <button
-              type="button"
-              onclick={() => showCreateCourseModal = false}
-              class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+      <div class="mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
+        >
+          {isSubmitting ? 'Creating...' : 'Create Course'}
+        </button>
+        <button
+          type="button"
+          onclick={() => showCreateCourseModal = false}
+          class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm"
+        >
+          Cancel
+        </button>
       </div>
     </div>
-  </div>
-{/if}
+  </form>
+</Modal>
 
 <!-- Create Content Modal -->
-{#if showCreateContentModal}
-  <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick={() => showCreateContentModal = false}></div>
+<Modal show={showCreateContentModal} title="Add Course Content" size="4xl" onclose={() => showCreateContentModal = false}>
+  <form method="POST" action="?/createContent" use:enhance={handleSubmit}>
+    <input type="hidden" name="courseId" value={data.selectedCourse?.id} />
+    
+    <p class="text-sm text-gray-500 mb-6">Create new learning material from markdown</p>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="space-y-4">
+        <div>
+          <label for="content-title" class="block text-sm font-medium text-gray-700">Title</label>
+          <input
+            type="text"
+            name="title"
+            id="content-title"
+            required
+            bind:value={newContentData.title}
+            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            placeholder="Lesson 1: Introduction"
+          />
+        </div>
+        
+        <div>
+          <label for="content-type" class="block text-sm font-medium text-gray-700">Content Type</label>
+          <select
+            name="type"
+            id="content-type"
+            bind:value={newContentData.type}
+            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+          >
+            <option value="LESSON">Lesson</option>
+            <option value="SLIDES">Slides</option>
+            <option value="READING">Reading</option>
+            <option value="VIDEO">Video</option>
+            <option value="ASSIGNMENT_INSTRUCTIONS">Assignment Instructions</option>
+            <option value="SUPPLEMENTARY">Supplementary Material</option>
+          </select>
+        </div>
+        
+        <div>
+          <label for="content-description" class="block text-sm font-medium text-gray-700">Description</label>
+          <textarea
+            name="description"
+            id="content-description"
+            rows="3"
+            bind:value={newContentData.description}
+            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            placeholder="Brief description of the content..."
+          ></textarea>
+        </div>
+      </div>
       
-      <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-      
-      <div class="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full sm:p-6">
-        <form method="POST" action="?/createContent" use:enhance={handleSubmit}>
-          <input type="hidden" name="courseId" value={data.selectedCourse?.id} />
-          
-          <div class="mb-6">
-            <h3 class="text-lg leading-6 font-medium text-gray-900">Add Course Content</h3>
-            <p class="mt-1 text-sm text-gray-500">Create new learning material from markdown</p>
-          </div>
-          
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="space-y-4">
-              <div>
-                <label for="content-title" class="block text-sm font-medium text-gray-700">Title</label>
-                <input
-                  type="text"
-                  name="title"
-                  id="content-title"
-                  required
-                  bind:value={newContentData.title}
-                  class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Lesson 1: Introduction"
-                />
-              </div>
-              
-              <div>
-                <label for="content-type" class="block text-sm font-medium text-gray-700">Content Type</label>
-                <select
-                  name="type"
-                  id="content-type"
-                  bind:value={newContentData.type}
-                  class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                >
-                  <option value="LESSON">Lesson</option>
-                  <option value="SLIDES">Slides</option>
-                  <option value="READING">Reading</option>
-                  <option value="VIDEO">Video</option>
-                  <option value="ASSIGNMENT_INSTRUCTIONS">Assignment Instructions</option>
-                  <option value="SUPPLEMENTARY">Supplementary Material</option>
-                </select>
-              </div>
-              
-              <div>
-                <label for="content-description" class="block text-sm font-medium text-gray-700">Description</label>
-                <textarea
-                  name="description"
-                  id="content-description"
-                  rows="3"
-                  bind:value={newContentData.description}
-                  class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                  placeholder="Brief description of the content..."
-                ></textarea>
-              </div>
-            </div>
-            
-            <div>
-              <label for="content-markdown" class="block text-sm font-medium text-gray-700">Markdown Content</label>
-              <textarea
-                name="markdownContent"
-                id="content-markdown"
-                rows="15"
-                required
-                bind:value={newContentData.markdownContent}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm font-mono text-sm"
-                placeholder="# Heading 1
+      <div>
+        <label for="content-markdown" class="block text-sm font-medium text-gray-700">Markdown Content</label>
+        <textarea
+          name="markdownContent"
+          id="content-markdown"
+          rows="15"
+          required
+          bind:value={newContentData.markdownContent}
+          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm font-mono text-sm"
+          placeholder="# Heading 1
 
 ## Introduction
 
@@ -716,252 +694,205 @@ Your content here...
 ## Summary
 
 Conclusion..."
-              ></textarea>
-            </div>
-          </div>
-          
-          <div class="mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
-            >
-              {isSubmitting ? 'Creating...' : 'Create Content'}
-            </button>
-            <button
-              type="button"
-              onclick={() => showCreateContentModal = false}
-              class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+        ></textarea>
       </div>
     </div>
-  </div>
-{/if}
+    
+    <div class="mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
+      >
+        {isSubmitting ? 'Creating...' : 'Create Content'}
+      </button>
+      <button
+        type="button"
+        onclick={() => showCreateContentModal = false}
+        class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm"
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+</Modal>
 
 <!-- Add Students Modal -->
-{#if showAddStudentsModal}
-  <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick={() => showAddStudentsModal = false}></div>
-      
-      <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-      
-      <div class="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6">
-        <form method="POST" action="?/addStudents" use:enhance={handleSubmit}>
-          <input type="hidden" name="courseId" value={data.selectedCourse?.id} />
-          
-          <div>
-            <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100">
-              <svg class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-lg leading-6 font-medium text-gray-900">Add Students</h3>
-              <div class="mt-2">
-                <p class="text-sm text-gray-500">
-                  Add students by entering their email addresses, one per line
-                </p>
-              </div>
-            </div>
-          </div>
-          
-          <div class="mt-5">
-            <label for="studentEmails" class="block text-sm font-medium text-gray-700">Student Email Addresses</label>
-            <textarea
-              name="studentEmails"
-              id="studentEmails"
-              rows="8"
-              required
-              bind:value={studentEmails}
-              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-              placeholder="student1@example.com
+<Modal show={showAddStudentsModal} title="Add Students" onclose={() => showAddStudentsModal = false}>
+  <form method="POST" action="?/addStudents" use:enhance={handleSubmit}>
+    <input type="hidden" name="courseId" value={data.selectedCourse?.id} />
+    
+    <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 mb-4">
+      <svg class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+      </svg>
+    </div>
+    
+    <div class="text-center mb-6">
+      <p class="text-sm text-gray-500">
+        Add students by entering their email addresses, one per line
+      </p>
+    </div>
+    
+    <div>
+      <label for="studentEmails" class="block text-sm font-medium text-gray-700">Student Email Addresses</label>
+      <textarea
+        name="studentEmails"
+        id="studentEmails"
+        rows="8"
+        required
+        bind:value={studentEmails}
+        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+        placeholder="student1@example.com
 student2@example.com
 student3@example.com"
-            ></textarea>
-            <p class="mt-2 text-sm text-gray-500">Enter one email address per line. New user accounts will be created automatically for students not already in the system.</p>
-          </div>
-          
-          <div class="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
-            >
-              {isSubmitting ? 'Adding...' : 'Add Students'}
-            </button>
-            <button
-              type="button"
-              onclick={() => showAddStudentsModal = false}
-              class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
+      ></textarea>
+      <p class="mt-2 text-sm text-gray-500">Enter one email address per line. New user accounts will be created automatically for students not already in the system.</p>
     </div>
-  </div>
-{/if}
+    
+    <div class="mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
+      >
+        {isSubmitting ? 'Adding...' : 'Add Students'}
+      </button>
+      <button
+        type="button"
+        onclick={() => showAddStudentsModal = false}
+        class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:col-start-1 sm:text-sm"
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+</Modal>
 
 <!-- AI Generator Modal -->
-{#if showAIGeneratorModal}
-  <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick={() => showAIGeneratorModal = false}></div>
+<Modal show={showAIGeneratorModal} title="AI Content Generator" onclose={() => showAIGeneratorModal = false}>
+  <form method="POST" action="?/generateContent" use:enhance={handleSubmit}>
+    <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-purple-100 mb-4">
+      <svg class="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    </div>
+    
+    <div class="text-center mb-6">
+      <p class="text-sm text-gray-500">
+        Generate course content using AI based on your specifications
+      </p>
+    </div>
+    
+    <div class="space-y-4">
+      <div>
+        <label for="ai-topic" class="block text-sm font-medium text-gray-700">Topic</label>
+        <input
+          type="text"
+          name="topic"
+          id="ai-topic"
+          required
+          bind:value={aiPrompt.topic}
+          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
+          placeholder="Introduction to Variables in Python"
+        />
+      </div>
       
-      <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+      <div>
+        <label for="ai-content-type" class="block text-sm font-medium text-gray-700">Content Type</label>
+        <select
+          name="contentType"
+          id="ai-content-type"
+          bind:value={aiPrompt.contentType}
+          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
+        >
+          <option value="LESSON">Lesson</option>
+          <option value="SLIDES">Slides</option>
+          <option value="READING">Reading</option>
+          <option value="ASSIGNMENT_INSTRUCTIONS">Assignment Instructions</option>
+        </select>
+      </div>
       
-      <div class="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full sm:p-6">
-        <form method="POST" action="?/generateContent" use:enhance={handleSubmit}>
-          <div>
-            <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-purple-100">
-              <svg class="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-lg leading-6 font-medium text-gray-900">AI Content Generator</h3>
-              <div class="mt-2">
-                <p class="text-sm text-gray-500">
-                  Generate course content using AI based on your specifications
-                </p>
-              </div>
-            </div>
-          </div>
-          
-          <div class="mt-5 space-y-4">
-            <div>
-              <label for="ai-topic" class="block text-sm font-medium text-gray-700">Topic</label>
-              <input
-                type="text"
-                name="topic"
-                id="ai-topic"
-                required
-                bind:value={aiPrompt.topic}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
-                placeholder="Introduction to Variables in Python"
-              />
-            </div>
-            
-            <div>
-              <label for="ai-content-type" class="block text-sm font-medium text-gray-700">Content Type</label>
-              <select
-                name="contentType"
-                id="ai-content-type"
-                bind:value={aiPrompt.contentType}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
-              >
-                <option value="LESSON">Lesson</option>
-                <option value="SLIDES">Slides</option>
-                <option value="READING">Reading</option>
-                <option value="ASSIGNMENT_INSTRUCTIONS">Assignment Instructions</option>
-              </select>
-            </div>
-            
-            <div>
-              <label for="ai-level" class="block text-sm font-medium text-gray-700">Difficulty Level</label>
-              <select
-                name="level"
-                id="ai-level"
-                bind:value={aiPrompt.level}
-                class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
-              >
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-            </div>
-          </div>
-          
-          <div class="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-purple-600 text-base font-medium text-white hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
-            >
-              {isSubmitting ? 'Generating...' : 'Generate Content'}
-            </button>
-            <button
-              type="button"
-              onclick={() => showAIGeneratorModal = false}
-              class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 sm:mt-0 sm:col-start-1 sm:text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+      <div>
+        <label for="ai-level" class="block text-sm font-medium text-gray-700">Difficulty Level</label>
+        <select
+          name="level"
+          id="ai-level"
+          bind:value={aiPrompt.level}
+          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm"
+        >
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
       </div>
     </div>
-  </div>
-{/if}
+    
+    <div class="mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-purple-600 text-base font-medium text-white hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 sm:col-start-2 sm:text-sm disabled:opacity-50"
+      >
+        {isSubmitting ? 'Generating...' : 'Generate Content'}
+      </button>
+      <button
+        type="button"
+        onclick={() => showAIGeneratorModal = false}
+        class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 sm:mt-0 sm:col-start-1 sm:text-sm"
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+</Modal>
 
 <!-- Content Preview Modal -->
-{#if showContentPreview && previewContent}
-  <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick={() => showContentPreview = false}></div>
-      
-      <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-      
-      <div class="inline-block align-bottom bg-white rounded-lg px-4 pt-5 pb-4 text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full sm:p-6">
-        <div class="flex items-center justify-between mb-6">
+{#if previewContent}
+  <Modal show={showContentPreview} size="4xl" closable={true} onclose={() => showContentPreview = false}>
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <div class="flex items-center space-x-3">
+          <span class="text-2xl">{getContentTypeIcon(previewContent.type)}</span>
           <div>
-            <div class="flex items-center space-x-3">
-              <span class="text-2xl">{getContentTypeIcon(previewContent.type)}</span>
-              <div>
-                <h3 class="text-xl font-medium text-gray-900">{previewContent.title}</h3>
-                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium {getContentTypeColor(previewContent.type)}">
-                  {previewContent.type.toLowerCase()}
-                </span>
-              </div>
-            </div>
-            {#if previewContent.description}
-              <p class="text-gray-600 mt-2">{previewContent.description}</p>
-            {/if}
-          </div>
-          <button
-            onclick={() => showContentPreview = false}
-            class="text-gray-400 hover:text-gray-600"
-          >
-            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        
-        <div class="max-h-96 overflow-y-auto">
-          <div class="prose prose-gray max-w-none">
-            {#if previewContent.jsonContent && previewContent.jsonContent.sections}
-              {#each previewContent.jsonContent.sections as section}
-                {@html renderMarkdownSection(section)}
-              {/each}
-            {:else}
-              <div class="whitespace-pre-wrap font-mono text-sm bg-gray-50 p-4 rounded">
-                {previewContent.markdownContent}
-              </div>
-            {/if}
+            <h3 class="text-xl font-medium text-gray-900">{previewContent.title}</h3>
+            <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium {getContentTypeColor(previewContent.type)}">
+              {previewContent.type.toLowerCase()}
+            </span>
           </div>
         </div>
-        
-        <div class="mt-6 flex justify-end space-x-3">
-          <button
-            onclick={() => showContentPreview = false}
-            class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Close
-          </button>
-          <button
-            class="px-4 py-2 bg-blue-600 border border-transparent rounded-md text-sm font-medium text-white hover:bg-blue-700"
-          >
-            Edit Content
-          </button>
-        </div>
+        {#if previewContent.description}
+          <p class="text-gray-600 mt-2">{previewContent.description}</p>
+        {/if}
       </div>
     </div>
-  </div>
+    
+    <div class="max-h-96 overflow-y-auto">
+      <div class="prose prose-gray max-w-none">
+        {#if previewContent.jsonContent && previewContent.jsonContent.sections}
+          {#each previewContent.jsonContent.sections as section}
+            {@html renderMarkdownSection(section)}
+          {/each}
+        {:else}
+          <div class="whitespace-pre-wrap font-mono text-sm bg-gray-50 p-4 rounded">
+            {previewContent.markdownContent}
+          </div>
+        {/if}
+      </div>
+    </div>
+    
+    <div class="mt-6 flex justify-end space-x-3">
+      <button
+        onclick={() => showContentPreview = false}
+        class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
+      >
+        Close
+      </button>
+      <button
+        class="px-4 py-2 bg-blue-600 border border-transparent rounded-md text-sm font-medium text-white hover:bg-blue-700"
+      >
+        Edit Content
+      </button>
+    </div>
+  </Modal>
 {/if}

@@ -1,10 +1,27 @@
 # To Do 
 
+[ ] Add a "Request Extension" button to the student dashboard for each assignment
+
+[ ] Implement a notification system for students when assignments are graded
+
 [ ] Add extension Request form to the assessments page students/assigments in the footer along with additonal web resources 
 
-[ ] Add Attendance Tracking to instructor dashboard 
-
 [ ] Integrate with Google Classroom 
+
+[ ] Instructor must be able to add new learning resources to the course catalog
+
+[ ] Add a "Request Extension" button to the student dashboard for each assignment
+
+[ ] Create a feedback form for students to provide input on the course content
+
+[ ] Implement a grading rubric system for assignments
+
+[ ] Create a FAQ section for common student inquiries
+
+[ ] Add a dark mode toggle in user settings
+
+[ ] Add sample student data 
+
 
 # GitHub Classroom Integration
 This section outlines the integration of GitHub Classroom with the coding website, allowing for seamless management of assignments, student repositories, and instructor tools.

@@ -47,6 +47,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
   return {
     resources,
+    learningResources: resources,
     competencies: allCompetencies
   };
 };

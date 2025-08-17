@@ -49,6 +49,9 @@ model User {
   // Course content relationships
   createdContent         CourseContent[] @relation("ContentCreator")
   
+  // Admin audit trail
+  auditLogs              AuditLog[]
+  
   @@map("users")
 }
 
@@ -543,4 +546,38 @@ enum ContentType {
   VIDEO
   ASSIGNMENT_INSTRUCTIONS
   SUPPLEMENTARY
+}
+
+// System Configuration and Admin Management
+model SystemConfiguration {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  category  String   // "auth", "email", "assignment", "branding", "security", "features"
+  description String? // Human-readable description of the setting
+  isPublic  Boolean  @default(false) // Whether this setting can be viewed by non-admins
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  @@map("system_configurations")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  userEmail   String   @map("user_email") // Store email for reference even if user is deleted
+  action      String   // "user_role_changed", "setting_updated", "competency_created", etc.
+  entityType  String   @map("entity_type") // "User", "SystemConfiguration", "Domain", etc.
+  entityId    String?  @map("entity_id") // ID of the affected entity
+  oldValues   Json?    @map("old_values") // Previous state
+  newValues   Json?    @map("new_values") // New state
+  details     Json?    // Additional context or metadata
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  @@map("audit_logs")
 }
